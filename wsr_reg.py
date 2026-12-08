@@ -316,6 +316,9 @@ def cmd_run(args):
         save_rows(rows)
         if n < args.n_to:
             time.sleep(args.delay + random.uniform(0, 3))
+    if getattr(args, "fix_after", False):
+        print("\n=== run завершён, запускаю автодолечивание ===\n")
+        cmd_fix(args)
 
 
 def cmd_finish(args):
@@ -442,6 +445,13 @@ def main():
     r = sub.add_parser("run", parents=[common])
     r.add_argument("n_from", type=int)
     r.add_argument("n_to", type=int)
+    r.add_argument("--fix-after", action="store_true",
+                   help="после прогона сразу запустить долечивание (finish -> login -> export)")
+    r.add_argument("--rounds", type=int, default=3, help="(для --fix-after) число раундов")
+    r.add_argument("--retry-wait", type=float, default=120,
+                   help="(для --fix-after) пауза между раундами, сек")
+    r.add_argument("--login-delay", type=float, default=8,
+                   help="(для --fix-after) пауза между входами, сек")
     r.set_defaults(func=cmd_run, login_prefix="wsr")
 
     r = sub.add_parser("run2", parents=[common], help="(запасной) произвольный префикс логина")
