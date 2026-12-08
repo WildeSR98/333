@@ -40,7 +40,7 @@ CODE_LINK_RE = re.compile(r'https?://[^\s"\'<>]*sign-up/code/[^\s"\'<>]+')
 
 CSV_PATH = Path(__file__).with_name("accounts.csv")
 FIELDS = ["n", "login", "game_login", "email", "mail_password",
-          "game_password", "logged_in", "status", "note", "registered_at"]
+          "game_password", "logged_in", "sid", "status", "note", "registered_at"]
 # status: done | reg (зарегистрирован, ждёт активации) | fail_post | fail_letter
 
 
@@ -157,6 +157,33 @@ def login_account(row, args, tries=8):
     return False, "рейт-лимит входа: не пробилось за 8 попыток"
 
 
+def login_account_smart(row, args, tries=8):
+    """Как login_account, но если панель отвечает «Проверьте правильность ввода
+    следующих полей!» — пробуем и другие известные sid (989/609): аккаунт мог
+    быть создан на другом сервере. При успехе запоминает рабочий sid в row."""
+    sids = [args.sid] + [x for x in ("989", "609") if x != args.sid]
+    last_note = "?"
+    for i in range(tries):
+        sid = sids[i % len(sids)]
+        s, csrf = signin_session(args.proxy)
+        resp = post_signin(s, csrf, row["email"], row["game_password"], sid)
+        if resp.get("status") == "success":
+            row["sid"] = sid
+            return True, ""
+        text = resp.get("text", "?")
+        last_note = text[:200]
+        if "обращений" in text:
+            print(f"  рейт-лимит входа, жду {min(45 * (2 ** i), 300)} с ...")
+            time.sleep(min(45 * (2 ** i), 300))
+            continue
+        if "Проверьте правильность" in text and len(sids) > 1:
+            print(f"  sid={sid} не подошёл, пробую другой сервер ...")
+            time.sleep(2)
+            continue
+        return False, last_note
+    return False, f"рейт-лимит/не удалось за {tries} попыток: {last_note}"
+
+
 def cmd_login(args):
     rows = load_rows()
     pending = [r for r in rows if r["status"] == "done" and not r.get("logged_in")]
@@ -167,7 +194,7 @@ def cmd_login(args):
     for row in pending:
         print(f"[{row['login']}] вход ...")
         try:
-            ok, note = login_account(row, args)
+            ok, note = login_account_smart(row, args)
         except Exception as e:
             ok, note = False, f"{type(e).__name__}: {e}"[:200]
         if ok:
@@ -371,7 +398,7 @@ def cmd_fix(args):
             if cur["status"] == "done" and not cur.get("logged_in"):
                 print(f"[{cur['login']}] login ...")
                 try:
-                    ok, note = login_account(cur, args)
+                    ok, note = login_account_smart(cur, args)
                 except Exception as e:
                     ok, note = False, f"{type(e).__name__}: {e}"[:200]
                 if ok:
@@ -403,7 +430,7 @@ def main():
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
         sys.stdout.reconfigure(encoding="utf-8")
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--sid", default="989", help="id сервера (989=NewAge x2, 609=Spark x1)")
+    common.add_argument("--sid", default="609", help="id сервера (609=Spark x1, 989=NewAge x2)")
     common.add_argument("--delay", type=float, default=10, help="пауза между аккаунтами, сек")
     common.add_argument("--mail-wait", type=int, default=120, help="сколько секунд ждать письмо")
     common.add_argument("--mail-prefix", default="wsr", help="префикс ящиков mail.tm")
