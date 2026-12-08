@@ -1,0 +1,8 @@
+n,login,game_login,email,mail_password,game_password,logged_in,status,note,registered_at
+23,wsr23,,,,,,fail_post,"ConnectionError: ('Connection aborted.', ConnectionResetError(10054, 'Удаленный хост принудительно разорвал существующее подключение', None, 10054, None))",
+35,wsr35,,,,,,fail_post,"ConnectTimeout: HTTPSConnectionPool(host='api.mail.tm', port=443): Max retries exceeded with url: /domains (Caused by ConnectTimeoutError(<HTTPSConnection(host='api.mail.tm', port=443) at 0x1406ed6ce1",
+45,wsr45,KR_wsr45,wsrx5upss24@euploading.com,ootQhBvo9LBEKB!L,tI2md47jLmt8!,,fail_letter,письмо не пришло за 120 с,2026-11-20 23:37:39
+49,wsr49,PE_wsr49,wsru1tqc4bx@euploading.com,ghbwh3u8evI0MV!F,hhn7rc76wX3P!,,fail_letter,письмо не пришло за 120 с,2026-11-20 23:41:02
+53,wsr53,II_wsr53,wsreaka8j76@euploading.com,bfs3TS37SLk594!C,ixC3xy10xaT5!,,fail_letter,письмо не пришло за 120 с,2026-11-20 23:44:08
+71,wsr71,,,,,,fail_post,"ConnectionError: ('Connection aborted.', ConnectionResetError(10054, 'Удаленный хост принудительно разорвал существующее подключение', None, 10054, None))",
+74,wsr74,QQ_wsr74,wsr36r3x60r@euploading.com,VsDkQhmszQGgUo!C,Lc8dOi57qwz1!,,reg,"ConnectionError: ('Connection aborted.', ConnectionResetError(10054, 'Удаленный хост принудительно разорвал существующее подключение', None, 10054, None))",2026-11-20 23:52:46
