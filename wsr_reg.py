@@ -336,6 +336,69 @@ def cmd_export(_):
     print(f"{out.name}: {len(done)} аккаунтов (логин пароль — для входа в игру)")
 
 
+def cmd_fix(args):
+    """Автодолечивание всех проблемных аккаунтов: finish -> login -> export."""
+
+    def pending_rows(rows):
+        return [r for r in rows
+                if r["status"] in ("reg", "fail_letter")
+                or (r["status"] == "fail_post" and r["email"])
+                or (r["status"] == "done" and not r.get("logged_in"))]
+
+    for round_no in range(1, args.rounds + 1):
+        rows = load_rows()
+        pending = pending_rows(rows)
+        if not pending:
+            break
+        print(f"=== Раунд {round_no}: проблемных {len(pending)} ===")
+
+        # 1) дозабор писем/активаций
+        for row in pending:
+            if row["status"] in ("reg", "fail_letter") or (row["status"] == "fail_post" and row["email"]):
+                print(f"[{row['login']}] finish ...")
+                try:
+                    finish_account(row, args)
+                except Exception as e:
+                    print(f"  ошибка: {e}")
+                save_rows(rows)
+                time.sleep(3)
+
+        # 2) вход в те, что стали done без logged_in
+        rows = load_rows()
+        by_n = {int(r["n"]): r for r in rows}
+        for row in list(pending):
+            cur = by_n[int(row["n"])]
+            if cur["status"] == "done" and not cur.get("logged_in"):
+                print(f"[{cur['login']}] login ...")
+                try:
+                    ok, note = login_account(cur, args)
+                except Exception as e:
+                    ok, note = False, f"{type(e).__name__}: {e}"[:200]
+                if ok:
+                    cur["logged_in"] = time.strftime("%Y-%m-%d %H:%M:%S")
+                    cur["note"] = ""
+                    print("  вошёл")
+                else:
+                    cur["note"] = f"login: {note}"
+                    print(f"  не вышло: {note}")
+                save_rows(rows)
+                time.sleep(args.login_delay + random.uniform(0, 2))
+
+        # если после раунда ничего не изменилось — дальше крутить бессмысленно
+        rows = load_rows()
+        if not pending_rows(rows):
+            break
+        still = len(pending_rows(rows))
+        print(f"после раунда {round_no} осталось проблемных: {still}")
+        if round_no < args.rounds:
+            print(f"жду {int(args.retry_wait)} с перед следующим раундом ...")
+            time.sleep(args.retry_wait)
+
+    cmd_export(None)
+    print()
+    cmd_status(None)
+
+
 def main():
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
         sys.stdout.reconfigure(encoding="utf-8")
@@ -364,6 +427,15 @@ def main():
     login_p = sub.add_parser("login", parents=[common])
     login_p.add_argument("--login-delay", type=float, default=8, help="пауза между входами, сек")
     login_p.set_defaults(func=cmd_login)
+
+    fix_p = sub.add_parser("fix", parents=[common],
+                           help="автодолечивание: finish -> login -> export (без ручных команд)")
+    fix_p.add_argument("--login-delay", type=float, default=8, help="пауза между входами, сек")
+    fix_p.add_argument("--rounds", type=int, default=3, help="сколько раундов долечивания сделать")
+    fix_p.add_argument("--retry-wait", type=float, default=120,
+                       help="пауза между раундами, сек (ждать создания мастер-аккаунтов)")
+    fix_p.set_defaults(func=cmd_fix)
+
     sub.add_parser("status").set_defaults(func=cmd_status)
     sub.add_parser("export").set_defaults(func=cmd_export)
 
