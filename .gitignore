@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+accounts.csv
+game_logins.txt
